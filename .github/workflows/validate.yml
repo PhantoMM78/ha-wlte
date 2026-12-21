@@ -53,5 +53,5 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # Repository settings; needed only for the default HACS store.
-          ignore: description topics
+          # Needed only for the default HACS store; the license is the owner's choice.
+          ignore: description topics license
