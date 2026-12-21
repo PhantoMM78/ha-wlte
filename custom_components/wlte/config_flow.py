@@ -19,6 +19,7 @@ from .api import (
     WlteAuthError,
     WlteClient,
     WlteConnectionError,
+    WlteDevice,
     WlteDeviceNotFoundError,
     WlteError,
     WlteRateLimitError,
@@ -28,7 +29,6 @@ from .const import (
     CONF_CLIENT_ID,
     CONF_CLIENT_SECRET,
     CONF_DEVICE_ID,
-    DEFAULT_NAME,
     DOMAIN,
 )
 
@@ -50,7 +50,9 @@ class WlteConfigFlow(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
-    async def _async_validate(self, data: Mapping[str, str]) -> str | None:
+    async def _async_validate(
+        self, data: Mapping[str, str]
+    ) -> tuple[WlteDevice | None, str]:
         """Check credentials and device with read requests only."""
         client = WlteClient(
             async_get_clientsession(self.hass),
@@ -58,21 +60,20 @@ class WlteConfigFlow(ConfigFlow, domain=DOMAIN):
             data[CONF_CLIENT_SECRET],
         )
         try:
-            await client.async_get_device(data[CONF_DEVICE_ID])
+            return await client.async_get_device(data[CONF_DEVICE_ID]), ""
         except WlteAuthError:
-            return "invalid_auth"
+            return None, "invalid_auth"
         except WlteScopeError:
-            return "missing_scope"
+            return None, "missing_scope"
         except WlteRateLimitError:
-            return "rate_limited"
+            return None, "rate_limited"
         except WlteConnectionError:
-            return "cannot_connect"
+            return None, "cannot_connect"
         except WlteDeviceNotFoundError:
-            return "device_not_found"
+            return None, "device_not_found"
         except WlteError as err:
             _LOGGER.warning("Validation failed: %s", err)
-            return "unknown"
-        return None
+            return None, "unknown"
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -83,10 +84,12 @@ class WlteConfigFlow(ConfigFlow, domain=DOMAIN):
             data = {key: value.strip() for key, value in user_input.items()}
             await self.async_set_unique_id(data[CONF_DEVICE_ID])
             self._abort_if_unique_id_configured()
-            if error := await self._async_validate(data):
+            device, error = await self._async_validate(data)
+            if device is None:
                 errors["base"] = error
             else:
-                return self.async_create_entry(title=DEFAULT_NAME, data=data)
+                title = device.name or f"WLTE {data[CONF_DEVICE_ID]}"
+                return self.async_create_entry(title=title, data=data)
 
         return self.async_show_form(
             step_id="user",
@@ -129,7 +132,8 @@ class WlteConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             updates = {key: value.strip() for key, value in user_input.items()}
-            if error := await self._async_validate({**entry.data, **updates}):
+            device, error = await self._async_validate({**entry.data, **updates})
+            if device is None:
                 errors["base"] = error
             else:
                 return self.async_update_reload_and_abort(entry, data_updates=updates)

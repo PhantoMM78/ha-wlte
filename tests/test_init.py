@@ -5,6 +5,7 @@ import logging
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import pytest
@@ -215,3 +216,40 @@ async def test_token_renewal_and_no_secrets_in_logs(
     assert token_calls() == 2
     assert "very-secret" not in caplog.text
     assert "token-1" not in caplog.text
+
+
+async def test_two_controllers(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, entry: MockConfigEntry
+) -> None:
+    """Controllers are separate entries; a command reaches only its own one."""
+    other_id = "xyz987654321"
+    aioclient_mock.post(TOKEN_URL, json=TOKEN)
+    aioclient_mock.get(
+        DEVICES_URL,
+        json=device_list(name="Name from API", device_ids=(DEVICE_ID, other_id)),
+    )
+    aioclient_mock.post(
+        COMMAND_URL, status=202, json={"data": {"command": command("SUCCESS")}}
+    )
+    other = MockConfigEntry(
+        domain=DOMAIN,
+        title="Second",
+        unique_id=other_id,
+        data={**entry.data, "device_id": other_id},
+    )
+    await _setup(hass, entry)
+    await _setup(hass, other)
+
+    registry = er.async_get(hass)
+    for item in (entry, other):
+        entities = er.async_entries_for_config_entry(registry, item.entry_id)
+        assert len(entities) == 9
+        device = dr.async_get(hass).async_get(entities[0].device_id)
+        assert device
+        assert device.name == "Name from API"
+
+    await _switch(hass, 1)
+    assert len(command_posts(aioclient_mock)) == 1
+    assert _state(hass, "switch", "relay_1") == "on"
+    other_relay = registry.async_get_entity_id("switch", DOMAIN, f"{other_id}_relay_1")
+    assert hass.states.get(other_relay).state == "off"

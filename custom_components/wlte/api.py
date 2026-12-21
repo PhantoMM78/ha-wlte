@@ -145,7 +145,7 @@ def parse_device(raw: Mapping[str, Any]) -> WlteDevice:
 
     return WlteDevice(
         device_id=str(raw.get("deviceId")),
-        name=raw.get("name"),
+        name=str(raw.get("name") or "").strip() or None,
         device_type=raw.get("deviceType"),
         online=raw.get("status") == "ONLINE",
         relays=relays,

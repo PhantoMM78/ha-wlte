@@ -9,7 +9,15 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 
 from custom_components.wlte.const import DOMAIN
 
-from .conftest import DATA, DEVICES_URL, TOKEN, TOKEN_URL, command_posts
+from .conftest import (
+    DATA,
+    DEVICE_ID,
+    DEVICES_URL,
+    TOKEN,
+    TOKEN_URL,
+    command_posts,
+    device_list,
+)
 
 
 async def _submit(hass: HomeAssistant, data=DATA):
@@ -25,7 +33,7 @@ async def test_user_flow(hass: HomeAssistant, mock_api: AiohttpClientMocker) -> 
     result = await _submit(hass)
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "Дача"
+    assert result["title"] == "Controller"
     assert result["data"] == DATA
     assert not command_posts(mock_api)
 
@@ -103,3 +111,14 @@ async def test_update_credentials(
     assert result["reason"] == f"{source}_successful"
     assert entry.data == {**DATA, "client_id": "new", "client_secret": "new-secret"}
     assert not command_posts(mock_api)
+
+
+async def test_title_without_api_name(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A neutral title is built when the API has no name."""
+    aioclient_mock.post(TOKEN_URL, json=TOKEN)
+    aioclient_mock.get(DEVICES_URL, json=device_list(name=None))
+    result = await _submit(hass)
+    await hass.async_block_till_done()
+    assert result["title"] == f"WLTE {DEVICE_ID}"

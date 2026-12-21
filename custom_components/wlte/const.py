@@ -9,7 +9,6 @@ CONF_CLIENT_ID: Final = "client_id"
 CONF_CLIENT_SECRET: Final = "client_secret"
 CONF_DEVICE_ID: Final = "device_id"
 
-DEFAULT_NAME: Final = "Дача"
 MANUFACTURER: Final = "SVNWI"
 
 API_BASE_URL: Final = "https://openapi.svnwi.com/wlte/v1"

@@ -17,32 +17,38 @@ COMMAND_URL = f"{API_BASE_URL}/devices/{DEVICE_ID}/relays/commands"
 TOKEN = {"code": "SUCCESS", "data": {"accessToken": "token-1", "expiresIn": 3600}}
 
 
-def device_list(online: bool = True) -> dict[str, Any]:
+def _device(device_id: str, online: bool, name: str | None) -> dict[str, Any]:
+    return {
+        "deviceId": device_id,
+        "name": name,
+        "deviceType": "SM4_T_TH",
+        "status": "ONLINE" if online else "OFFLINE",
+        "stateUpdatedAt": "2026-01-01T10:00:00.000Z",
+        "peripherals": {
+            "relays": [{"index": i, "on": i == 3} for i in range(1, 5)],
+            "sensors": [
+                {"index": i, "type": k, "value": v, "status": "ONLINE"}
+                for i, k, v in (
+                    (1, "TEMP", 21.5),
+                    (1, "HUMI", 40),
+                    (2, "TEMP", -3.2),
+                    (2, "HUMI", 80),
+                )
+            ],
+        },
+    }
+
+
+def device_list(
+    online: bool = True,
+    name: str | None = "Controller",
+    device_ids: tuple[str, ...] = (DEVICE_ID,),
+) -> dict[str, Any]:
     """Return a device list response as documented."""
     return {
         "code": "SUCCESS",
         "data": {
-            "devices": [
-                {
-                    "deviceId": DEVICE_ID,
-                    "name": "Controller",
-                    "deviceType": "SM4_T_TH",
-                    "status": "ONLINE" if online else "OFFLINE",
-                    "stateUpdatedAt": "2026-01-01T10:00:00.000Z",
-                    "peripherals": {
-                        "relays": [{"index": i, "on": i == 3} for i in range(1, 5)],
-                        "sensors": [
-                            {"index": i, "type": k, "value": v, "status": "ONLINE"}
-                            for i, k, v in (
-                                (1, "TEMP", 21.5),
-                                (1, "HUMI", 40),
-                                (2, "TEMP", -3.2),
-                                (2, "HUMI", 80),
-                            )
-                        ],
-                    },
-                }
-            ],
+            "devices": [_device(i, online, name) for i in device_ids],
             "pagination": {"hasNext": False},
         },
     }
@@ -72,7 +78,9 @@ def no_poll_delay(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def entry() -> MockConfigEntry:
     """Return a config entry."""
-    return MockConfigEntry(domain=DOMAIN, title="Дача", unique_id=DEVICE_ID, data=DATA)
+    return MockConfigEntry(
+        domain=DOMAIN, title="Controller", unique_id=DEVICE_ID, data=DATA
+    )
 
 
 @pytest.fixture

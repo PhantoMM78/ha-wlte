@@ -21,7 +21,7 @@ class WlteEntity(CoordinatorEntity[WlteCoordinator]):
         self._attr_unique_id = f"{device_id}_{key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, device_id)},
-            name=coordinator.config_entry.title,
+            name=coordinator.data.name or coordinator.config_entry.title,
             manufacturer=MANUFACTURER,
             model=coordinator.data.device_type,
             serial_number=device_id,
