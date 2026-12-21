@@ -1,0 +1,83 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect a WLTE controller",
+        "description": "Enter the API client keys and the device ID. The client needs the device:read and device:control scopes.",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client Secret",
+          "device_id": "Device ID"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reauthentication",
+        "description": "The API rejected the keys. Enter valid ones.",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client Secret"
+        }
+      },
+      "reconfigure": {
+        "title": "Change API keys",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client Secret"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid keys or the API client is disabled",
+      "missing_scope": "The API client lacks the device:read scope",
+      "cannot_connect": "Cannot connect to the API",
+      "rate_limited": "Too many requests, try again later",
+      "device_not_found": "This device is not available to the API client",
+      "unknown": "Unexpected error"
+    },
+    "abort": {
+      "already_configured": "This device is already configured",
+      "reauth_successful": "Reauthentication successful",
+      "reconfigure_successful": "Keys updated"
+    }
+  },
+  "entity": {
+    "switch": {
+      "relay": {
+        "name": "Relay {number}"
+      }
+    },
+    "sensor": {
+      "temperature": {
+        "name": "Temperature {number}"
+      },
+      "humidity": {
+        "name": "Humidity {number}"
+      }
+    },
+    "binary_sensor": {
+      "availability": {
+        "name": "Controller availability"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "The API rejected the keys. Reauthenticate the integration."
+    },
+    "device_not_found": {
+      "message": "The device is missing from the device list"
+    },
+    "command_unknown": {
+      "message": "The result of the relay {number} command is unknown. It was not repeated. Check the relay state before trying again."
+    },
+    "command_failed": {
+      "message": "The relay {number} command was not completed"
+    },
+    "command_rejected": {
+      "message": "The relay {number} command was not carried out: the API rejected it or is unreachable"
+    },
+    "missing_control_scope": {
+      "message": "The API client lacks the device:control scope; relay {number} was not switched"
+    }
+  }
+}

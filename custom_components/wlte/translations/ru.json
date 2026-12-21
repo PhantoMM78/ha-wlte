@@ -1,0 +1,83 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Подключение контроллера WLTE",
+        "description": "Введите ключи API-клиента и идентификатор устройства. Клиенту нужны права device:read и device:control.",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client Secret",
+          "device_id": "Device ID"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Повторная авторизация",
+        "description": "API отклонил ключи. Введите действующие.",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client Secret"
+        }
+      },
+      "reconfigure": {
+        "title": "Изменение ключей API",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client Secret"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Неверные ключи или API-клиент отключён",
+      "missing_scope": "У API-клиента нет права device:read",
+      "cannot_connect": "Не удалось подключиться к API",
+      "rate_limited": "Слишком много запросов, повторите позже",
+      "device_not_found": "Это устройство недоступно данному API-клиенту",
+      "unknown": "Непредвиденная ошибка"
+    },
+    "abort": {
+      "already_configured": "Это устройство уже настроено",
+      "reauth_successful": "Авторизация обновлена",
+      "reconfigure_successful": "Ключи обновлены"
+    }
+  },
+  "entity": {
+    "switch": {
+      "relay": {
+        "name": "Реле {number}"
+      }
+    },
+    "sensor": {
+      "temperature": {
+        "name": "Температура {number}"
+      },
+      "humidity": {
+        "name": "Влажность {number}"
+      }
+    },
+    "binary_sensor": {
+      "availability": {
+        "name": "Доступность контроллера"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "API отклонил ключи. Выполните повторную авторизацию интеграции."
+    },
+    "device_not_found": {
+      "message": "Устройства нет в списке устройств"
+    },
+    "command_unknown": {
+      "message": "Результат команды для реле {number} неизвестен. Повторно она не отправлялась. Проверьте состояние реле перед новой попыткой."
+    },
+    "command_failed": {
+      "message": "Команда для реле {number} не выполнена"
+    },
+    "command_rejected": {
+      "message": "Команда для реле {number} не выполнена: API отклонил её или недоступен"
+    },
+    "missing_control_scope": {
+      "message": "У API-клиента нет права device:control, реле {number} не переключено"
+    }
+  }
+}

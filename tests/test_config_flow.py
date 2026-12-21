@@ -1,0 +1,105 @@
+"""Tests of the config flow."""
+
+from homeassistant.config_entries import SOURCE_USER
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+
+from custom_components.wlte.const import DOMAIN
+
+from .conftest import DATA, DEVICES_URL, TOKEN, TOKEN_URL, command_posts
+
+
+async def _submit(hass: HomeAssistant, data=DATA):
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.FORM
+    return await hass.config_entries.flow.async_configure(result["flow_id"], data)
+
+
+async def test_user_flow(hass: HomeAssistant, mock_api: AiohttpClientMocker) -> None:
+    """A valid input creates the entry without any command."""
+    result = await _submit(hass)
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Дача"
+    assert result["data"] == DATA
+    assert not command_posts(mock_api)
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "error"),
+    [
+        (401, {"code": "AUTH_INVALID"}, "invalid_auth"),
+        (403, {"code": "APP_DISABLED"}, "invalid_auth"),
+        (429, {"code": "RATE_LIMITED"}, "rate_limited"),
+        (500, {"code": "INTERNAL_ERROR"}, "unknown"),
+    ],
+)
+async def test_token_errors(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    status: int,
+    body: dict,
+    error: str,
+) -> None:
+    """Token errors are shown in the form."""
+    aioclient_mock.post(TOKEN_URL, status=status, json=body)
+    result = await _submit(hass)
+    assert result["errors"] == {"base": error}
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "error"),
+    [
+        ({"exc": TimeoutError()}, "cannot_connect"),
+        ({"status": 403, "json": {"code": "AUTH_SCOPE_DENIED"}}, "missing_scope"),
+        ({"json": {"code": "SUCCESS", "data": {"devices": []}}}, "device_not_found"),
+        ({"text": "<html>"}, "unknown"),
+    ],
+)
+async def test_device_errors(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    kwargs: dict,
+    error: str,
+) -> None:
+    """Device list errors are shown in the form."""
+    aioclient_mock.post(TOKEN_URL, json=TOKEN)
+    aioclient_mock.get(DEVICES_URL, **kwargs)
+    result = await _submit(hass)
+    assert result["errors"] == {"base": error}
+
+
+async def test_duplicate(
+    hass: HomeAssistant, mock_api: AiohttpClientMocker, entry: MockConfigEntry
+) -> None:
+    """One device cannot be added twice."""
+    entry.add_to_hass(hass)
+    result = await _submit(hass)
+    assert result["reason"] == "already_configured"
+
+
+@pytest.mark.parametrize("source", ["reauth", "reconfigure"])
+async def test_update_credentials(
+    hass: HomeAssistant,
+    mock_api: AiohttpClientMocker,
+    entry: MockConfigEntry,
+    source: str,
+) -> None:
+    """New keys replace the old ones and the device stays."""
+    entry.add_to_hass(hass)
+    if source == "reauth":
+        result = await entry.start_reauth_flow(hass)
+    else:
+        result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"client_id": "new", "client_secret": "new-secret"}
+    )
+    await hass.async_block_till_done()
+    assert result["reason"] == f"{source}_successful"
+    assert entry.data == {**DATA, "client_id": "new", "client_secret": "new-secret"}
+    assert not command_posts(mock_api)
