@@ -79,5 +79,18 @@
     "missing_control_scope": {
       "message": "У API-клиента нет права device:control, реле {number} не переключено"
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Настройки опроса",
+        "data": {
+          "update_interval": "Интервал опроса"
+        },
+        "data_description": {
+          "update_interval": "От 30 до 600 секунд. Как часто Home Assistant читает состояние из облака WLTE. На то, как часто сам контроллер передаёт данные, не влияет."
+        }
+      }
+    }
   }
 }

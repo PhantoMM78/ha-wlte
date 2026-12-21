@@ -79,5 +79,18 @@
     "missing_control_scope": {
       "message": "The API client lacks the device:control scope; relay {number} was not switched"
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Polling settings",
+        "data": {
+          "update_interval": "Update interval"
+        },
+        "data_description": {
+          "update_interval": "From 30 to 600 seconds. How often Home Assistant reads the state from the WLTE cloud. It does not change how often the controller sends data."
+        }
+      }
+    }
   }
 }

@@ -1,6 +1,5 @@
 """Constants for the WLTE integration."""
 
-from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "wlte"
@@ -15,7 +14,11 @@ API_BASE_URL: Final = "https://openapi.svnwi.com/wlte/v1"
 
 # The device list is state cached by the platform, so reading it does not
 # wake the controller (unlike GET /devices/{deviceId}).
-UPDATE_INTERVAL: Final = timedelta(seconds=30)
+CONF_UPDATE_INTERVAL: Final = "update_interval"
+# Seconds.
+DEFAULT_UPDATE_INTERVAL: Final = 30
+MIN_UPDATE_INTERVAL: Final = 30
+MAX_UPDATE_INTERVAL: Final = 600
 
 RELAY_COUNT: Final = 4
 SENSOR_INDEXES: Final = (1, 2)

@@ -1,8 +1,10 @@
 """Tests of the config flow."""
 
+from datetime import timedelta
+
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
@@ -122,3 +124,28 @@ async def test_title_without_api_name(
     result = await _submit(hass)
     await hass.async_block_till_done()
     assert result["title"] == f"WLTE {DEVICE_ID}"
+
+
+async def test_options(
+    hass: HomeAssistant, mock_api: AiohttpClientMocker, entry: MockConfigEntry
+) -> None:
+    """The interval is limited, saved and applied without any command."""
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.update_interval == timedelta(seconds=30)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    for value in (29, 601):
+        with pytest.raises(InvalidData):
+            await hass.config_entries.options.async_configure(
+                result["flow_id"], {"update_interval": value}
+            )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"update_interval": 300}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {"update_interval": 300}
+    assert entry.runtime_data.update_interval == timedelta(seconds=300)
+    assert not command_posts(mock_api)
