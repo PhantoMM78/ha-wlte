@@ -18,6 +18,10 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -29,7 +33,6 @@ from .api import (
     WlteClient,
     WlteConnectionError,
     WlteDevice,
-    WlteDeviceNotFoundError,
     WlteError,
     WlteRateLimitError,
     WlteScopeError,
@@ -55,7 +58,6 @@ CREDENTIALS_SCHEMA = vol.Schema(
         ),
     }
 )
-USER_SCHEMA = CREDENTIALS_SCHEMA.extend({vol.Required(CONF_DEVICE_ID): TextSelector()})
 
 
 OPTIONS_SCHEMA = vol.Schema(
@@ -109,51 +111,62 @@ class WlteConfigFlow(ConfigFlow, domain=DOMAIN):
         """Return the options flow."""
         return WlteOptionsFlow()
 
-    async def _async_validate(
-        self, data: Mapping[str, str]
-    ) -> tuple[WlteDevice | None, str]:
-        """Check credentials and device with read requests only."""
+    def __init__(self) -> None:
+        """Initialize the flow."""
+        self._credentials: dict[str, str] = {}
+        self._devices: dict[str, WlteDevice] = {}
+
+    async def _async_fetch_devices(
+        self, credentials: Mapping[str, str]
+    ) -> tuple[list[WlteDevice], str]:
+        """Check the credentials and list the devices, using read requests only."""
         client = WlteClient(
             async_get_clientsession(self.hass),
-            data[CONF_CLIENT_ID],
-            data[CONF_CLIENT_SECRET],
+            credentials[CONF_CLIENT_ID],
+            credentials[CONF_CLIENT_SECRET],
         )
         try:
-            return await client.async_get_device(data[CONF_DEVICE_ID]), ""
+            return await client.async_get_devices(), ""
         except WlteAuthError:
-            return None, "invalid_auth"
+            return [], "invalid_auth"
         except WlteScopeError:
-            return None, "missing_scope"
+            return [], "missing_scope"
         except WlteRateLimitError:
-            return None, "rate_limited"
+            return [], "rate_limited"
         except WlteConnectionError:
-            return None, "cannot_connect"
-        except WlteDeviceNotFoundError:
-            return None, "device_not_found"
+            return [], "cannot_connect"
         except WlteError as err:
             _LOGGER.warning("Validation failed: %s", err)
-            return None, "unknown"
+            return [], "unknown"
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Handle setup started by the user."""
+        """Ask for the API client keys."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            data = {key: value.strip() for key, value in user_input.items()}
-            await self.async_set_unique_id(data[CONF_DEVICE_ID])
-            self._abort_if_unique_id_configured()
-            device, error = await self._async_validate(data)
-            if device is None:
+            credentials = {key: value.strip() for key, value in user_input.items()}
+            devices, error = await self._async_fetch_devices(credentials)
+            if error:
                 errors["base"] = error
+            elif not devices:
+                errors["base"] = "no_devices"
             else:
-                title = device.name or f"WLTE {data[CONF_DEVICE_ID]}"
-                return self.async_create_entry(title=title, data=data)
+                configured = self._async_current_ids()
+                self._devices = {
+                    device.device_id: device
+                    for device in devices
+                    if device.device_id not in configured
+                }
+                if not self._devices:
+                    return self.async_abort(reason="all_devices_configured")
+                self._credentials = credentials
+                return await self.async_step_device()
 
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(
-                USER_SCHEMA,
+                CREDENTIALS_SCHEMA,
                 {
                     k: v
                     for k, v in (user_input or {}).items()
@@ -161,6 +174,41 @@ class WlteConfigFlow(ConfigFlow, domain=DOMAIN):
                 },
             ),
             errors=errors,
+        )
+
+    async def async_step_device(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Let the user choose one of the available devices."""
+        if user_input is not None:
+            device_id = user_input[CONF_DEVICE_ID]
+            await self.async_set_unique_id(device_id)
+            self._abort_if_unique_id_configured()
+            return self.async_create_entry(
+                title=self._devices[device_id].name or f"WLTE {device_id}",
+                data={**self._credentials, CONF_DEVICE_ID: device_id},
+            )
+
+        options = [
+            SelectOptionDict(
+                value=device_id,
+                label=f"{device.name} ({device_id})" if device.name else device_id,
+            )
+            for device_id, device in self._devices.items()
+        ]
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_DEVICE_ID): SelectSelector(
+                    SelectSelectorConfig(
+                        options=options, mode=SelectSelectorMode.DROPDOWN
+                    )
+                )
+            }
+        )
+        suggested = {CONF_DEVICE_ID: options[0]["value"]} if len(options) == 1 else {}
+        return self.async_show_form(
+            step_id="device",
+            data_schema=self.add_suggested_values_to_schema(schema, suggested),
         )
 
     async def async_step_reauth(
@@ -191,8 +239,12 @@ class WlteConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             updates = {key: value.strip() for key, value in user_input.items()}
-            device, error = await self._async_validate({**entry.data, **updates})
-            if device is None:
+            devices, error = await self._async_fetch_devices(updates)
+            if not error and entry.data[CONF_DEVICE_ID] not in {
+                device.device_id for device in devices
+            }:
+                error = "device_not_found"
+            if error:
                 errors["base"] = error
             else:
                 return self.async_update_reload_and_abort(entry, data_updates=updates)

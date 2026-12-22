@@ -3,11 +3,10 @@
     "step": {
       "user": {
         "title": "Подключение контроллера WLTE",
-        "description": "Введите ключи API-клиента и идентификатор устройства. Клиенту нужны права device:read и device:control.",
+        "description": "Введите ключи API-клиента. Клиенту нужны права device:read и device:control.",
         "data": {
           "client_id": "Client ID",
-          "client_secret": "Client Secret",
-          "device_id": "Device ID"
+          "client_secret": "Client Secret"
         }
       },
       "reauth_confirm": {
@@ -24,6 +23,12 @@
           "client_id": "Client ID",
           "client_secret": "Client Secret"
         }
+      },
+      "device": {
+        "title": "Выбор контроллера",
+        "data": {
+          "device_id": "Контроллер"
+        }
       }
     },
     "error": {
@@ -32,12 +37,14 @@
       "cannot_connect": "Не удалось подключиться к API",
       "rate_limited": "Слишком много запросов, повторите позже",
       "device_not_found": "Это устройство недоступно данному API-клиенту",
-      "unknown": "Непредвиденная ошибка"
+      "unknown": "Непредвиденная ошибка",
+      "no_devices": "API-клиенту не доступно ни одного устройства"
     },
     "abort": {
       "already_configured": "Это устройство уже настроено",
       "reauth_successful": "Авторизация обновлена",
-      "reconfigure_successful": "Ключи обновлены"
+      "reconfigure_successful": "Ключи обновлены",
+      "all_devices_configured": "Все доступные устройства уже добавлены"
     }
   },
   "entity": {

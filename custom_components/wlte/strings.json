@@ -3,11 +3,10 @@
     "step": {
       "user": {
         "title": "Connect a WLTE controller",
-        "description": "Enter the API client keys and the device ID. The client needs the device:read and device:control scopes.",
+        "description": "Enter the API client keys. The client needs the device:read and device:control scopes.",
         "data": {
           "client_id": "Client ID",
-          "client_secret": "Client Secret",
-          "device_id": "Device ID"
+          "client_secret": "Client Secret"
         }
       },
       "reauth_confirm": {
@@ -24,6 +23,12 @@
           "client_id": "Client ID",
           "client_secret": "Client Secret"
         }
+      },
+      "device": {
+        "title": "Choose a controller",
+        "data": {
+          "device_id": "Controller"
+        }
       }
     },
     "error": {
@@ -32,12 +37,14 @@
       "cannot_connect": "Cannot connect to the API",
       "rate_limited": "Too many requests, try again later",
       "device_not_found": "This device is not available to the API client",
-      "unknown": "Unexpected error"
+      "unknown": "Unexpected error",
+      "no_devices": "No devices are available to this API client"
     },
     "abort": {
       "already_configured": "This device is already configured",
       "reauth_successful": "Reauthentication successful",
-      "reconfigure_successful": "Keys updated"
+      "reconfigure_successful": "Keys updated",
+      "all_devices_configured": "All available devices are already configured"
     }
   },
   "entity": {

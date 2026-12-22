@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from http import HTTPStatus
@@ -290,8 +290,8 @@ class WlteClient:
         if self._token == token:
             self._token = None
 
-    async def async_get_device(self, device_id: str) -> WlteDevice:
-        """Find a device in the device list."""
+    async def _async_iter_devices(self) -> AsyncIterator[dict[str, Any]]:
+        """Yield the raw devices of every page of the device list."""
         for page in range(1, MAX_PAGES + 1):
             body = await self._async_get(
                 "/devices", params={"page": page, "pageSize": PAGE_SIZE}
@@ -300,11 +300,24 @@ class WlteClient:
             if not isinstance(data, dict) or not isinstance(data.get("devices"), list):
                 raise WlteApiError(HTTPStatus.OK, "INVALID_RESPONSE")
             for raw in _items(data, "devices"):
-                if raw.get("deviceId") == device_id:
-                    return parse_device(raw)
+                yield raw
             pagination = data.get("pagination")
             if not isinstance(pagination, dict) or not pagination.get("hasNext"):
-                break
+                return
+
+    async def async_get_devices(self) -> list[WlteDevice]:
+        """Return all devices available to the API client."""
+        return [
+            parse_device(raw)
+            async for raw in self._async_iter_devices()
+            if isinstance(raw.get("deviceId"), str) and raw["deviceId"]
+        ]
+
+    async def async_get_device(self, device_id: str) -> WlteDevice:
+        """Find a device in the device list."""
+        async for raw in self._async_iter_devices():
+            if raw.get("deviceId") == device_id:
+                return parse_device(raw)
         raise WlteDeviceNotFoundError("Device not found in the device list")
 
     async def async_get_device_config(self, device_id: str) -> dict[str, Any]:

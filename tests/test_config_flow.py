@@ -21,19 +21,42 @@ from .conftest import (
     device_list,
 )
 
+CREDENTIALS = {k: DATA[k] for k in ("client_id", "client_secret")}
 
-async def _submit(hass: HomeAssistant, data=DATA):
+
+async def _submit(hass: HomeAssistant):
+    """Submit the API client keys."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
-    assert result["type"] is FlowResultType.FORM
-    return await hass.config_entries.flow.async_configure(result["flow_id"], data)
+    assert result["step_id"] == "user"
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+
+
+async def _choose(hass: HomeAssistant, result, device_id: str = DEVICE_ID):
+    """Pick a device from the list."""
+    assert result["step_id"] == "device"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"device_id": device_id}
+    )
+    await hass.async_block_till_done()
+    return result
+
+
+def _options(result) -> list[dict[str, str]]:
+    """Return the entries of the drop-down list."""
+    return next(iter(result["data_schema"].schema.values())).config["options"]
 
 
 async def test_user_flow(hass: HomeAssistant, mock_api: AiohttpClientMocker) -> None:
-    """A valid input creates the entry without any command."""
+    """Keys, then a choice from the list; no command is sent."""
     result = await _submit(hass)
-    await hass.async_block_till_done()
+    assert _options(result) == [
+        {"value": DEVICE_ID, "label": f"Controller ({DEVICE_ID})"}
+    ]
+    result = await _choose(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Controller"
     assert result["data"] == DATA
@@ -67,7 +90,7 @@ async def test_token_errors(
     [
         ({"exc": TimeoutError()}, "cannot_connect"),
         ({"status": 403, "json": {"code": "AUTH_SCOPE_DENIED"}}, "missing_scope"),
-        ({"json": {"code": "SUCCESS", "data": {"devices": []}}}, "device_not_found"),
+        ({"json": {"code": "SUCCESS", "data": {"devices": []}}}, "no_devices"),
         ({"text": "<html>"}, "unknown"),
     ],
 )
@@ -84,13 +107,28 @@ async def test_device_errors(
     assert result["errors"] == {"base": error}
 
 
-async def test_duplicate(
+async def test_all_configured(
     hass: HomeAssistant, mock_api: AiohttpClientMocker, entry: MockConfigEntry
 ) -> None:
     """One device cannot be added twice."""
     entry.add_to_hass(hass)
     result = await _submit(hass)
-    assert result["reason"] == "already_configured"
+    assert result["reason"] == "all_devices_configured"
+
+
+async def test_only_new_devices_are_offered(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, entry: MockConfigEntry
+) -> None:
+    """A configured controller is left out of the list."""
+    other = "xyz987654321"
+    aioclient_mock.post(TOKEN_URL, json=TOKEN)
+    aioclient_mock.get(DEVICES_URL, json=device_list(device_ids=(DEVICE_ID, other)))
+    entry.add_to_hass(hass)
+    result = await _submit(hass)
+    assert [o["value"] for o in _options(result)] == [other]
+    result = await _choose(hass, result, other)
+    assert result["data"]["device_id"] == other
+    assert not command_posts(aioclient_mock)
 
 
 @pytest.mark.parametrize("source", ["reauth", "reconfigure"])
@@ -121,8 +159,7 @@ async def test_title_without_api_name(
     """A neutral title is built when the API has no name."""
     aioclient_mock.post(TOKEN_URL, json=TOKEN)
     aioclient_mock.get(DEVICES_URL, json=device_list(name=None))
-    result = await _submit(hass)
-    await hass.async_block_till_done()
+    result = await _choose(hass, await _submit(hass))
     assert result["title"] == f"WLTE {DEVICE_ID}"
 
 
